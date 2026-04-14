@@ -502,3 +502,143 @@ When an icon needs multiple elements (e.g., magnifying glass = circle + line):
 - **Outline style**: Can be separate elements (`<circle>` + `<line>`) or one `<path>`
 - **Filled style**: Often needs to be a single path with `fill-rule="evenodd"` to create holes
 - Single `<path>` is generally preferred for cleanliness, but multiple elements are fine when simpler
+
+---
+
+## 11. Logo & Letterform Patterns
+
+These patterns are essential for converting logos and stylized text to SVG. Unlike UI icons which can be generic, logos require precision and fidelity.
+
+### Diagonal Stroke with Rounded Caps (Capsule End)
+**Logic**: A thick diagonal line where each end is a semicircle, creating a capsule/pill shape.
+- Think of it as a rectangle rotated at an angle, with semicircular arcs at both ends
+- The "stroke" is actually a filled path tracing the outline of this thick shape
+
+**Construction approach**:
+1. Define the center-line of the stroke (e.g., from point A to point B)
+2. Calculate the perpendicular offset for the stroke width (half the desired width on each side)
+3. At each end, add a semicircular arc (`A`) to create the rounded cap
+
+**Example — a diagonal stroke from top-center to bottom-left with rounded ends:**
+```
+Stroke centerline: (12, 3) to (5, 21)
+Stroke half-width: 2 units
+Perpendicular offsets create 4 corner points
+
+Path:
+M (left side of top end)
+A (semicircular cap at top — half circle connecting left to right side of top)
+L (right side of bottom end)
+A (semicircular cap at bottom — half circle connecting right to left side of bottom)
+Z
+```
+
+The arc command for a semicircular cap: `A halfWidth halfWidth 0 0 1 endX endY`
+- `rx` and `ry` = half the stroke width
+- `large-arc-flag` = 0 (small arc for semicircle)
+- `sweep-flag` = 1 or 0 depending on direction
+
+### Stylized Letter A (Inverted V)
+**Logic**: Two thick diagonal strokes meeting at a peak, forming an A-shape without a crossbar.
+- Left stroke: goes from peak down to lower-left, with rounded bottom cap
+- Right stroke: goes from peak down to lower-right, with rounded bottom cap
+- They share a common peak point (sharp or slightly rounded)
+- The two strokes overlap at the center — render as separate `<path>` elements with the front stroke on top
+
+**Construction**:
+1. Define the peak point (e.g., 12, 2)
+2. Define left and right bottom center points (e.g., 5, 21 and 19, 21)
+3. Define stroke width (e.g., 3 units)
+4. Each stroke is a filled shape: two parallel lines + rounded arc at the bottom end + pointed/sharp join at the top
+5. The top end where strokes meet is typically sharp (just lines meeting at the peak), while bottom ends are rounded capsules
+
+**Color/gradient**: Each stroke typically has its own gradient. The left stroke is often lighter, the right stroke darker, creating a 3D/depth effect at the overlap.
+
+### Stylized Letters V, M, W, N
+**V**: Same as inverted A but flipped — peak at bottom.
+**M**: Three strokes — left vertical, center V going down and back up, right vertical. Or: two A-shapes sharing the center stroke.
+**W**: Two V-shapes side by side, sharing the middle stroke.
+**N**: Left vertical + diagonal from top-left to bottom-right + right vertical.
+
+Apply the same capsule-end technique to each stroke as needed.
+
+### Overlapping Shapes with Depth
+**Logic**: When two colored shapes overlap, the overlap zone needs to look intentional.
+- **Separate paths, layered**: Put the "behind" shape first in the SVG, the "front" shape second. SVG renders in document order — later elements appear on top.
+- **Different gradients**: Each shape gets its own `<linearGradient>` in `<defs>`. The front shape's gradient is typically darker in the overlap zone.
+- **No transparency tricks needed**: Just two opaque paths, one on top of the other. The visual depth comes from the color difference and layering order.
+
+### Monogram / Single Letter Logo
+**Logic**: A single letter, stylized with custom proportions, stroke widths, and decorative elements.
+- Start by identifying the letter's basic skeleton (what a simple font would look like)
+- Identify the stylization: thicker strokes? rounded? angular? connected? disconnected?
+- Build each stroke of the letter as its own filled shape
+- Apply brand colors/gradients per stroke
+
+---
+
+## 12. Advanced Construction Techniques
+
+### Rounded Caps (Capsule Terminators)
+The most common technique for logo strokes. Creates a semicircular end on a thick line.
+
+**For a horizontal stroke ending at the right:**
+```
+...line to the right edge center point...
+A halfWidth halfWidth 0 0 1 rightEdgeX (rightEdgeY + strokeWidth)
+...this arc sweeps from top-right to bottom-right...
+```
+
+**For a vertical stroke ending at the bottom:**
+```
+...line to the bottom edge center point...  
+A halfWidth halfWidth 0 0 1 (bottomEdgeX - strokeWidth) bottomEdgeY
+...this arc sweeps from right-bottom to left-bottom...
+```
+
+**For diagonal strokes:** Calculate the perpendicular direction to the stroke, then apply the arc in that perpendicular plane. The key insight: the arc radius equals half the stroke width, and the arc connects the two parallel edges at the endpoint.
+
+### Stroke-to-Fill Conversion
+When you need a thick stroke but want it as a filled shape (for gradient fills, custom caps, etc.):
+
+1. **Find the centerline** of the desired stroke
+2. **Offset both sides** by half the stroke width, perpendicular to the centerline
+3. **Trace the outline**: go along one side, arc around the end cap, come back along the other side, arc around the other end cap
+4. **Close the path** with `Z`
+
+This gives you a filled `<path>` that looks like a thick stroked line but supports `fill` attributes including gradients.
+
+### Gradient Construction for Logos
+**Analyzing gradient direction from an image:**
+- If the color gets darker left-to-right: `x1="0" y1="0" x2="1" y2="0"`
+- If darker top-to-bottom: `x1="0" y1="0" x2="0" y2="1"`
+- If darker diagonally: `x1="0" y1="0" x2="1" y2="1"`
+- If the gradient follows the stroke direction, match x1/y1 to the stroke start and x2/y2 to the stroke end
+
+**Estimating color stops:**
+- Look at the lightest point — that's `offset="0%"` (or wherever it starts)
+- Look at the darkest point — that's `offset="100%"` (or wherever it ends)
+- If there's a mid-tone transition, add a middle stop
+- Name gradients descriptively: `id="logo-left-stroke"`, `id="logo-right-stroke"`
+
+**Multiple gradients in one SVG:**
+```svg
+<defs>
+  <linearGradient id="stroke-left" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#LIGHT_BLUE"/>
+    <stop offset="100%" stop-color="#DARK_BLUE"/>
+  </linearGradient>
+  <linearGradient id="stroke-right" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#MEDIUM_BLUE"/>
+    <stop offset="100%" stop-color="#VERY_DARK_BLUE"/>
+  </linearGradient>
+</defs>
+<path d="..." fill="url(#stroke-left)"/>  <!-- behind -->
+<path d="..." fill="url(#stroke-right)"/> <!-- in front -->
+```
+
+### Precision Tips for Logo Conversion
+- **Don't round aggressively**: Use at least 1 decimal place for coordinates. A point at (12.5, 7.3) is better than (13, 7) if accuracy matters.
+- **Test at the target size**: If the logo will render at 14×14px, verify that details survive at that size.
+- **Preserve aspect ratio**: If the original logo is not square, use a non-square viewBox (e.g., `viewBox="0 0 24 20"`).
+- **Compare silhouettes**: If you squint at the original and your SVG, the outlines should match. If they don't, adjust before delivering.
