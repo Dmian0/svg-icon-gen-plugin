@@ -1,6 +1,6 @@
 {
   "name": "svg-icon-gen",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Generate, edit, animate, and optimize custom SVG icons from scratch. Creates production-quality icons using geometric patterns — no icon library needed.",
   "author": {
     "name": "Dmian0"
