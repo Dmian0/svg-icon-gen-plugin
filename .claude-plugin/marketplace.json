@@ -1,0 +1,13 @@
+{
+  "name": "svg-icon-gen-plugin",
+  "owner": {
+    "name": "Dmian0"
+  },
+  "plugins": [
+    {
+      "name": "svg-icon-gen",
+      "source": "./plugins/svg-icon-gen",
+      "description": "Generate, edit, animate, and optimize custom SVG icons from scratch using learned geometric patterns"
+    }
+  ]
+}
