@@ -30,8 +30,17 @@ Before writing ANY SVG code, describe in text EXACTLY what you see. Be specific:
 - What colors and gradients? (direction, color stops, opacity)
 - What angles? (estimate degrees — 45°, 60°, etc.)
 - What's the negative space like?
+- **Where do shapes meet or cross?** Look carefully at junctions — do strokes meet at a needle-sharp point, do they overlap/cross with thickness visible, or do they blend into a smooth curve?
 
-Example: "I see two thick diagonal strokes forming an inverted V (like a letter A without the crossbar). They meet at a sharp point at the top center. Each stroke is ~3-4 units wide. The bottom ends are rounded like capsules (semicircular). The left stroke has a lighter blue gradient, the right stroke is darker blue. The right stroke overlaps in front of the left at the center intersection."
+**CRITICAL — Do NOT assume shapes based on what you think the letter/icon "should" look like. Describe ONLY what you actually see in the image.** Common mistakes:
+- Assuming an "A" shape has a sharp pointed peak when it actually has rounded or blunt top where the strokes overlap
+- Assuming strokes taper to zero at meeting points when they actually maintain their width
+- Assuming symmetry when the image is actually asymmetric
+- Describing what you expect to see instead of what is actually there
+
+**How to verify your description:** After describing, ask yourself: "If someone who has never seen this image read my description, could they draw it accurately?" If not, add more detail about the specific parts that are unusual or could be misinterpreted.
+
+Example: "I see two thick diagonal strokes forming an inverted V (like a letter A without the crossbar). At the top, the strokes overlap and cross each other — they do NOT taper to a sharp point; instead each stroke maintains its full width through the crossing zone, and the right stroke passes in front. Each stroke is ~3-4 units wide throughout its length. The bottom ends are rounded like capsules (semicircular). The left stroke has a lighter blue gradient, the right stroke is darker blue."
 
 **Step 2 — Map to a coordinate grid:**
 Choose an appropriate viewBox (24x24 for icons, larger for detailed logos) and map key points:

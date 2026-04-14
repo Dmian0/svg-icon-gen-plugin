@@ -539,20 +539,33 @@ The arc command for a semicircular cap: `A halfWidth halfWidth 0 0 1 endX endY`
 - `sweep-flag` = 1 or 0 depending on direction
 
 ### Stylized Letter A (Inverted V)
-**Logic**: Two thick diagonal strokes meeting at a peak, forming an A-shape without a crossbar.
-- Left stroke: goes from peak down to lower-left, with rounded bottom cap
-- Right stroke: goes from peak down to lower-right, with rounded bottom cap
-- They share a common peak point (sharp or slightly rounded)
-- The two strokes overlap at the center — render as separate `<path>` elements with the front stroke on top
+**Logic**: Two thick diagonal strokes forming an A-shape without a crossbar. Each stroke is a filled shape (not a thin line — they have visible width).
 
-**Construction**:
-1. Define the peak point (e.g., 12, 2)
-2. Define left and right bottom center points (e.g., 5, 21 and 19, 21)
-3. Define stroke width (e.g., 3 units)
-4. Each stroke is a filled shape: two parallel lines + rounded arc at the bottom end + pointed/sharp join at the top
-5. The top end where strokes meet is typically sharp (just lines meeting at the peak), while bottom ends are rounded capsules
+**IMPORTANT — The top junction varies by logo. Do NOT assume it's always a sharp needle-point. Observe the actual image carefully.** Common top junction types:
 
-**Color/gradient**: Each stroke typically has its own gradient. The left stroke is often lighter, the right stroke darker, creating a 3D/depth effect at the overlap.
+**Type 1 — Overlapping cross:** Each stroke maintains its full width through the junction zone. One stroke passes in front of the other. The top ends of each stroke extend slightly past the crossing point, and each stroke has its own rounded or flat cap at the top. This is very common in modern logos.
+- Construction: Two completely independent paths. Each is a full diagonal bar (top cap → left edge → bottom cap → right edge → close). They simply overlap, with SVG document order controlling which is in front.
+
+**Type 2 — Shared sharp peak:** Both strokes taper and meet at a single sharp point at the top. The strokes share the peak vertex.
+- Construction: Each stroke path starts from the peak point, with two lines going outward at the stroke width, then down to the bottom cap.
+
+**Type 3 — Blunt/rounded top:** The strokes meet at the top but the vertex is softened with a small arc or rounded corner instead of a sharp point.
+- Construction: Like Type 2 but replace the peak vertex with a small arc command.
+
+**How to determine which type:**
+- Look at the very top of the logo in the image
+- Can you see the TOP END of each individual stroke? → Type 1 (overlapping cross)
+- Does it come to a single fine point? → Type 2 (sharp peak)
+- Is the top blunted or smoothed? → Type 3 (rounded top)
+
+**Construction for Type 1 (most common in modern logos):**
+1. Define the centerline of each stroke: left stroke from (topLeftX, topY) to (bottomLeftX, bottomY), right stroke from (topRightX, topY) to (bottomRightX, bottomY)
+2. Each stroke is an independent filled shape — a thick bar with caps on BOTH ends (top and bottom)
+3. Both ends get caps: bottom caps are usually rounded (semicircle arcs), top caps may be rounded or flat depending on the logo
+4. The two paths overlap in the center zone — put the "behind" stroke first in the SVG, the "front" stroke second
+5. Each stroke gets its own gradient
+
+**Color/gradient**: Each stroke typically has its own gradient. The left stroke is often lighter, the right stroke darker, creating a 3D/depth effect at the overlap. The front stroke's gradient is usually darker to enhance the depth illusion.
 
 ### Stylized Letters V, M, W, N
 **V**: Same as inverted A but flipped — peak at bottom.
