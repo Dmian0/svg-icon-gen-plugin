@@ -21,6 +21,18 @@ The user describes what they want in words. Proceed to Phase 2.
 ### Scenario B — "Convert this image/logo to SVG"
 The user uploads an image (logo, boceto, screenshot). This requires PRECISION — logos are brand assets where fidelity matters more than simplification. Follow these steps strictly:
 
+**Step 0 — Choose the right SVG technique BEFORE building anything:**
+Look at each shape in the image and pick the simplest SVG element that represents it. Do NOT default to `<path>` for everything.
+
+| The shape is... | Use this technique | NOT this |
+|---|---|---|
+| A bar/capsule with constant width and rounded ends | `<line>` + `stroke-width` + `stroke-linecap="round"` | `<path>` with arc calculations |
+| An organic/irregular shape (variable width, complex outline) | `<path>` with `fill` | `<line>` (can't do variable width) |
+| A circle or ellipse | `<circle>` or `<ellipse>` | `<path>` with arc commands |
+| A rectangle (with or without rounded corners) | `<rect>` + optional `rx`/`ry` | `<path>` with four L commands |
+
+**Rule: If a shape can be described as "a thick line with rounded endpoints", use `<line>` — NEVER manually calculate the polygon outline with arc commands.** The `<line>` approach is simpler, more precise, and avoids all the arc sweep flag / perpendicular offset errors that plague `<path>`-based capsule construction.
+
 **Step 1 — Describe before you trace:**
 Before writing ANY SVG code, describe in text EXACTLY what you see. Be specific:
 - What shapes compose the image? (diagonals, curves, circles, rectangles)
@@ -75,6 +87,8 @@ Before showing the result, mentally compare point by point:
 - Does the overall silhouette match the original?
 
 If something doesn't match, fix it BEFORE showing to the user. Then ask: "Does this capture your logo accurately? Want me to adjust proportions, colors, or any details?"
+
+**Anti-patch rule:** If after 2 coordinate adjustments the result is still wrong, STOP adjusting coordinates. The problem is not the numbers — it's the construction technique. Go back to Step 0 and reconsider which SVG element to use (e.g., switch from `<path>` to `<line>`, or from manual arcs to `stroke-linecap="round"`). Repeatedly tweaking coordinates on a fundamentally wrong approach will never produce a correct result.
 
 ### Scenario C — "Edit/modify this existing SVG"
 The user has an SVG and wants changes. See [Editing Existing SVGs](#editing-existing-svgs).

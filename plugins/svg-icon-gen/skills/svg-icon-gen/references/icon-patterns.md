@@ -505,153 +505,215 @@ When an icon needs multiple elements (e.g., magnifying glass = circle + line):
 
 ---
 
-## 11. Logo & Letterform Patterns
+## 11. Logo Conversion — Universal Decomposition Method
 
-These patterns are essential for converting logos and stylized text to SVG. Unlike UI icons which can be generic, logos require precision and fidelity.
+Unlike UI icons (which follow common patterns), logos are unique. You cannot memorize patterns for every possible logo. Instead, learn to **decompose any shape** into SVG primitives using this systematic method.
 
-### Diagonal Stroke with Rounded Caps (Capsule End)
-**Logic**: A thick diagonal line where each end is a semicircle, creating a capsule/pill shape.
-- Think of it as a rectangle rotated at an angle, with semicircular arcs at both ends
-- The "stroke" is actually a filled path tracing the outline of this thick shape
+### Step 1: Identify Shapes and Choose the Right SVG Element
 
-**Construction approach**:
-1. Define the center-line of the stroke (e.g., from point A to point B)
-2. Calculate the perpendicular offset for the stroke width (half the desired width on each side)
-3. At each end, add a semicircular arc (`A`) to create the rounded cap
+**This is the most important step.** For each shape in the logo, pick the simplest SVG element that can represent it faithfully. Using the wrong element leads to hours of futile coordinate tweaking.
 
-**Example — a diagonal stroke from top-center to bottom-left with rounded ends:**
+| The shape is... | Best SVG element | Why |
+|---|---|---|
+| **Bar/capsule** — constant width, rounded ends | `<line>` + `stroke-width` + `stroke-linecap="round"` | One line of code, perfect capsule caps for free, no arc math |
+| **Bar** — constant width, flat/square ends | `<line>` + `stroke-width` + `stroke-linecap="butt"` | Same simplicity, different cap |
+| **Organic/irregular shape** — variable width, complex outline | `<path>` with `fill` | Only `<path>` can trace arbitrary silhouettes |
+| **Circle or ellipse** | `<circle>` or `<ellipse>` | Don't build circles from arc commands in a `<path>` |
+| **Rectangle** (with or without rounded corners) | `<rect>` + optional `rx`/`ry` | Simpler and clearer than 4 `L` commands |
+| **Tapered bar** — width varies along its length | `<path>` with `fill` | `<line>` can't do variable width; trace the outline as a polygon |
+
+**Golden rule:** If a shape can be described as "a thick line with rounded/flat endpoints", use `<line>` — NEVER manually calculate the polygon outline with arc commands. The `<line>` + `stroke-width` + `stroke-linecap` approach is simpler, more precise, and avoids all the arc sweep flag / perpendicular offset calculation errors.
+
+### Step 2: Analyze Endpoints (Caps)
+
+Every shape has endpoints or edges. For each one, identify the cap type:
+
+| Cap Type | What it looks like | SVG technique |
+|----------|-------------------|---------------|
+| **Rounded / Capsule** | Semicircular end, like a pill | `stroke-linecap="round"` on a `<line>`, OR arc `A` on a `<path>` (prefer `<line>`) |
+| **Flat / Square** | Straight cut perpendicular to the stroke direction | `stroke-linecap="butt"` on a `<line>`, OR `L` on a `<path>` |
+| **Pointed / Sharp** | Comes to a point (triangle tip) | Two `L` lines meeting at a vertex in a `<path>` |
+| **Tapered** | Gradually narrows to nothing | Lines converging toward each other |
+| **Beveled / Angled** | Flat cut at an angle (not perpendicular) | `L` line at the desired angle |
+| **Custom curved** | Organic, non-circular curve | `C` (cubic bezier) or `Q` (quadratic bezier) |
+
+### Step 3: Analyze Junctions (Where Shapes Meet)
+
+When two or more shapes connect or overlap, identify the junction type:
+
+| Junction Type | What it looks like | SVG technique |
+|---------------|-------------------|---------------|
+| **Overlap (layered)** | One shape passes in front of another; both maintain their full form | Two separate `<path>` elements, document order controls front/back |
+| **Merge (welded)** | Shapes blend into one continuous form, no visible boundary | Single `<path>` tracing the combined outer silhouette |
+| **Sharp join** | Two shapes meet at a pointed vertex | Lines meeting at a point in one `<path>` |
+| **Smooth join** | Two shapes flow together with a curve at the junction | `C` or `S` bezier commands at the transition |
+| **T-junction** | One shape ends where it hits another | The ending shape is a separate `<path>` on top, or part of the same path with the junction edge |
+| **Gap** | Shapes are near each other but don't touch | Separate `<path>` elements with space between them |
+| **Tangent** | Shapes touch at exactly one point/line | Paths share a coordinate at the touching point |
+
+**How to tell overlap from merge:** If you can see a color difference, shadow, or clear boundary at the crossing — it's an overlap (two paths). If the boundary is seamless — it's a merge (one path).
+
+### Step 4: Build Each Shape
+
+**Choose the right construction method based on Step 1.**
+
+**Method A — `<line>` (preferred for constant-width bars with rounded or flat ends):**
+```svg
+<line x1="startX" y1="startY" x2="endX" y2="endY"
+      stroke="#COLOR" stroke-width="WIDTH" stroke-linecap="round"/>
 ```
-Stroke centerline: (12, 3) to (5, 21)
-Stroke half-width: 2 units
-Perpendicular offsets create 4 corner points
+That's it. One element. The caps, width, and shape are all handled automatically. For gradients, use `stroke="url(#gradient-id)"`.
 
-Path:
-M (left side of top end)
-A (semicircular cap at top — half circle connecting left to right side of top)
-L (right side of bottom end)
-A (semicircular cap at bottom — half circle connecting right to left side of bottom)
+**Method B — `<path>` with fill (for irregular/organic/tapered shapes):**
+Only use this when `<line>` can't represent the shape (variable width, complex outline, custom asymmetric caps).
+1. Identify the **centerline** (the imaginary line running down the middle)
+2. Determine the **width** (how thick the shape is — note if it varies)
+3. Calculate the two **parallel edges** (offset from centerline by half the width on each side)
+4. At each end, apply the correct **cap type** (from Step 2)
+5. Trace the full outline: start at one cap → go along one edge → draw the other cap → come back along the other edge → `Z`
+
+```
+General thick-bar path structure:
+M (start of cap 1, side A)
+[Cap 1: A/L/C commands depending on cap type]
+(now at start of cap 1, side B)
+L (end of bar, side B)  ← or C for curved bars
+[Cap 2: A/L/C commands depending on cap type]
+(now at end of bar, side A)
+L (start of bar, side A)  ← or C for curved bars
 Z
 ```
 
-The arc command for a semicircular cap: `A halfWidth halfWidth 0 0 1 endX endY`
-- `rx` and `ry` = half the stroke width
-- `large-arc-flag` = 0 (small arc for semicircle)
-- `sweep-flag` = 1 or 0 depending on direction
+### Step 5: Handle Overlapping and Crossing Shapes
 
-### Stylized Letter A (Inverted V)
-**Logic**: Two thick diagonal strokes forming an A-shape without a crossbar. Each stroke is a filled shape (not a thin line — they have visible width).
+When shapes overlap (very common in modern logos):
+- **Layering order**: In SVG, elements later in the document appear ON TOP. Put the "behind" shape first, the "front" shape second.
+- **Each shape is independent**: Each gets its own element with its own color/gradient.
+- **No clipping needed**: The front shape simply covers part of the behind shape. This naturally creates the depth/shadow effect.
+- **Color differentiation**: The front shape is often darker or has a different gradient to emphasize the overlap.
 
-**IMPORTANT — The top junction varies by logo. Do NOT assume it's always a sharp needle-point. Observe the actual image carefully.** Common top junction types:
+**Crossing Capsules pattern (A, X, V, K, and similar shapes):**
 
-**Type 1 — Overlapping cross:** Each stroke maintains its full width through the junction zone. One stroke passes in front of the other. The top ends of each stroke extend slightly past the crossing point, and each stroke has its own rounded or flat cap at the top. This is very common in modern logos.
-- Construction: Two completely independent paths. Each is a full diagonal bar (top cap → left edge → bottom cap → right edge → close). They simply overlap, with SVG document order controlling which is in front.
+Two or more thick bars that cross or converge at a point. This is extremely common in logos.
 
-**Type 2 — Shared sharp peak:** Both strokes taper and meet at a single sharp point at the top. The strokes share the peak vertex.
-- Construction: Each stroke path starts from the peak point, with two lines going outward at the stroke width, then down to the bottom cap.
+Technique: `<line>` elements with `stroke-width` and `stroke-linecap="round"`.
 
-**Type 3 — Blunt/rounded top:** The strokes meet at the top but the vertex is softened with a small arc or rounded corner instead of a sharp point.
-- Construction: Like Type 2 but replace the peak vertex with a small arc command.
+**Critical rules:**
+1. If bars converge to a shared point, both `<line>` elements MUST start from the **exact same coordinate** (`x1,y1` identical). This ensures the front bar's cap perfectly covers the back bar's cap at the junction — no gap, no misalignment.
+2. The bar drawn **second** in the SVG appears in front. Its round cap at the shared origin point naturally covers the back bar's cap.
+3. Do NOT use `<path>` with fill for this — `<line>` handles it perfectly.
 
-**How to determine which type:**
-- Look at the very top of the logo in the image
-- Can you see the TOP END of each individual stroke? → Type 1 (overlapping cross)
-- Does it come to a single fine point? → Type 2 (sharp peak)
-- Is the top blunted or smoothed? → Type 3 (rounded top)
+```svg
+<!-- Example: two crossing capsule bars meeting at (12, 3) -->
+<defs>
+  <linearGradient id="bar-back" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#LIGHTER"/>
+    <stop offset="100%" stop-color="#DARKER"/>
+  </linearGradient>
+  <linearGradient id="bar-front" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#MEDIUM"/>
+    <stop offset="100%" stop-color="#DARKEST"/>
+  </linearGradient>
+</defs>
+<!-- Back bar (drawn first, appears behind) -->
+<line x1="12" y1="3" x2="5" y2="21"
+      stroke="url(#bar-back)" stroke-width="5" stroke-linecap="round"/>
+<!-- Front bar (drawn second, appears in front) -->
+<line x1="12" y1="3" x2="19" y2="21"
+      stroke="url(#bar-front)" stroke-width="5" stroke-linecap="round"/>
+```
 
-**Construction for Type 1 (most common in modern logos):**
-1. Define the centerline of each stroke: left stroke from (topLeftX, topY) to (bottomLeftX, bottomY), right stroke from (topRightX, topY) to (bottomRightX, bottomY)
-2. Each stroke is an independent filled shape — a thick bar with caps on BOTH ends (top and bottom)
-3. Both ends get caps: bottom caps are usually rounded (semicircle arcs), top caps may be rounded or flat depending on the logo
-4. The two paths overlap in the center zone — put the "behind" stroke first in the SVG, the "front" stroke second
-5. Each stroke gets its own gradient
+### Step 6: Curves — Identifying the Right SVG Command
 
-**Color/gradient**: Each stroke typically has its own gradient. The left stroke is often lighter, the right stroke darker, creating a 3D/depth effect at the overlap. The front stroke's gradient is usually darker to enhance the depth illusion.
+| What you see in the image | SVG command to use |
+|---------------------------|-------------------|
+| Perfectly circular arc (part of a circle) | `A rx ry 0 large-arc sweep x y` |
+| Smooth organic curve (not a perfect circle) | `C x1 y1 x2 y2 x y` (cubic bezier) |
+| Simple curve with one inflection | `Q x1 y1 x y` (quadratic bezier) |
+| Straight line | `L x y` |
+| Continuation of previous curve's direction | `S x2 y2 x y` or `T x y` (smooth continuations) |
 
-### Stylized Letters V, M, W, N
-**V**: Same as inverted A but flipped — peak at bottom.
-**M**: Three strokes — left vertical, center V going down and back up, right vertical. Or: two A-shapes sharing the center stroke.
-**W**: Two V-shapes side by side, sharing the middle stroke.
-**N**: Left vertical + diagonal from top-left to bottom-right + right vertical.
-
-Apply the same capsule-end technique to each stroke as needed.
-
-### Overlapping Shapes with Depth
-**Logic**: When two colored shapes overlap, the overlap zone needs to look intentional.
-- **Separate paths, layered**: Put the "behind" shape first in the SVG, the "front" shape second. SVG renders in document order — later elements appear on top.
-- **Different gradients**: Each shape gets its own `<linearGradient>` in `<defs>`. The front shape's gradient is typically darker in the overlap zone.
-- **No transparency tricks needed**: Just two opaque paths, one on top of the other. The visual depth comes from the color difference and layering order.
-
-### Monogram / Single Letter Logo
-**Logic**: A single letter, stylized with custom proportions, stroke widths, and decorative elements.
-- Start by identifying the letter's basic skeleton (what a simple font would look like)
-- Identify the stylization: thicker strokes? rounded? angular? connected? disconnected?
-- Build each stroke of the letter as its own filled shape
-- Apply brand colors/gradients per stroke
+**How to tell circular arcs from beziers:**
+- If the curve looks like part of a circle (constant curvature), use `A`
+- If the curve changes how much it bends along its length, use `C`
+- When in doubt, `C` (cubic bezier) can approximate any curve
 
 ---
 
 ## 12. Advanced Construction Techniques
-
-### Rounded Caps (Capsule Terminators)
-The most common technique for logo strokes. Creates a semicircular end on a thick line.
-
-**For a horizontal stroke ending at the right:**
-```
-...line to the right edge center point...
-A halfWidth halfWidth 0 0 1 rightEdgeX (rightEdgeY + strokeWidth)
-...this arc sweeps from top-right to bottom-right...
-```
-
-**For a vertical stroke ending at the bottom:**
-```
-...line to the bottom edge center point...  
-A halfWidth halfWidth 0 0 1 (bottomEdgeX - strokeWidth) bottomEdgeY
-...this arc sweeps from right-bottom to left-bottom...
-```
-
-**For diagonal strokes:** Calculate the perpendicular direction to the stroke, then apply the arc in that perpendicular plane. The key insight: the arc radius equals half the stroke width, and the arc connects the two parallel edges at the endpoint.
 
 ### Stroke-to-Fill Conversion
 When you need a thick stroke but want it as a filled shape (for gradient fills, custom caps, etc.):
 
 1. **Find the centerline** of the desired stroke
 2. **Offset both sides** by half the stroke width, perpendicular to the centerline
-3. **Trace the outline**: go along one side, arc around the end cap, come back along the other side, arc around the other end cap
+3. **Trace the outline**: go along one side, apply the end cap, come back along the other side, apply the other end cap
 4. **Close the path** with `Z`
 
 This gives you a filled `<path>` that looks like a thick stroked line but supports `fill` attributes including gradients.
 
+### Rounded Cap Construction (Capsule Ends)
+The most common cap type in modern logos. Creates a semicircular end on a thick bar.
+
+The arc command for a semicircular cap: `A halfWidth halfWidth 0 0 sweep endX endY`
+- `rx` and `ry` = half the stroke width (the radius of the semicircle)
+- `large-arc-flag` = 0 (we want the small arc, not the big one)
+- `sweep-flag` = 0 or 1 depending on which direction you're tracing (clockwise or counterclockwise)
+- `endX endY` = the point on the opposite edge of the bar at the same endpoint
+
+**The key insight**: The arc connects the two parallel edges of the bar at the endpoint, sweeping around in a semicircle. The radius equals half the bar width.
+
+### Negative Space (Holes and Cutouts)
+For shapes with holes (letters like O, D, B, P, A with crossbar, etc.):
+- Trace the **outer boundary** clockwise
+- Trace the **inner boundary** (hole) counter-clockwise
+- Combine in the same `<path>` with `fill-rule="evenodd"`
+- The counter-clockwise inner path creates a "hole" in the fill
+
+```svg
+<path d="M outer_path... Z M inner_path_reversed... Z" fill-rule="evenodd"/>
+```
+
+### Symmetry Shortcuts
+If a shape is symmetric:
+- Build one half precisely
+- Mirror the coordinates for the other half (negate x-offsets from the center axis)
+- This ensures perfect symmetry instead of trying to match both sides by eye
+
 ### Gradient Construction for Logos
 **Analyzing gradient direction from an image:**
-- If the color gets darker left-to-right: `x1="0" y1="0" x2="1" y2="0"`
-- If darker top-to-bottom: `x1="0" y1="0" x2="0" y2="1"`
-- If darker diagonally: `x1="0" y1="0" x2="1" y2="1"`
-- If the gradient follows the stroke direction, match x1/y1 to the stroke start and x2/y2 to the stroke end
+- Color gets darker left-to-right: `x1="0" y1="0" x2="1" y2="0"`
+- Darker top-to-bottom: `x1="0" y1="0" x2="0" y2="1"`
+- Darker diagonally (top-left to bottom-right): `x1="0" y1="0" x2="1" y2="1"`
+- Darker diagonally (top-right to bottom-left): `x1="1" y1="0" x2="0" y2="1"`
+- If the gradient follows the stroke's own direction, match x1/y1 to the stroke start and x2/y2 to the stroke end
 
 **Estimating color stops:**
-- Look at the lightest point — that's `offset="0%"` (or wherever it starts)
+- Look at the lightest point — that's `offset="0%"` (or wherever the gradient starts)
 - Look at the darkest point — that's `offset="100%"` (or wherever it ends)
-- If there's a mid-tone transition, add a middle stop
-- Name gradients descriptively: `id="logo-left-stroke"`, `id="logo-right-stroke"`
+- If there's a visible mid-tone transition, add a middle stop at the appropriate percentage
+- Name gradients descriptively: `id="shape-left"`, `id="shape-right"`
 
 **Multiple gradients in one SVG:**
 ```svg
 <defs>
-  <linearGradient id="stroke-left" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0%" stop-color="#LIGHT_BLUE"/>
-    <stop offset="100%" stop-color="#DARK_BLUE"/>
+  <linearGradient id="shape-back" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#LIGHTER"/>
+    <stop offset="100%" stop-color="#DARKER"/>
   </linearGradient>
-  <linearGradient id="stroke-right" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0%" stop-color="#MEDIUM_BLUE"/>
-    <stop offset="100%" stop-color="#VERY_DARK_BLUE"/>
+  <linearGradient id="shape-front" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#MEDIUM"/>
+    <stop offset="100%" stop-color="#DARKEST"/>
   </linearGradient>
 </defs>
-<path d="..." fill="url(#stroke-left)"/>  <!-- behind -->
-<path d="..." fill="url(#stroke-right)"/> <!-- in front -->
+<path d="..." fill="url(#shape-back)"/>   <!-- behind -->
+<path d="..." fill="url(#shape-front)"/>  <!-- in front -->
 ```
 
 ### Precision Tips for Logo Conversion
-- **Don't round aggressively**: Use at least 1 decimal place for coordinates. A point at (12.5, 7.3) is better than (13, 7) if accuracy matters.
-- **Test at the target size**: If the logo will render at 14×14px, verify that details survive at that size.
-- **Preserve aspect ratio**: If the original logo is not square, use a non-square viewBox (e.g., `viewBox="0 0 24 20"`).
-- **Compare silhouettes**: If you squint at the original and your SVG, the outlines should match. If they don't, adjust before delivering.
+- **Don't round aggressively**: Use at least 1 decimal place for coordinates. `(12.5, 7.3)` is better than `(13, 7)` if accuracy matters.
+- **Test at the target size**: If the logo will render at 14x14px, verify that details survive at that size.
+- **Preserve aspect ratio**: If the original is not square, use a non-square viewBox (e.g., `viewBox="0 0 24 20"`).
+- **Compare silhouettes**: Mentally blur the original and your SVG — the outlines should match.
+- **Count the shapes**: Before building, count how many distinct shapes/paths you need. If the logo has 3 overlapping elements, you need 3 `<path>` elements. Getting this count right upfront prevents major reconstruction later.
+- **Check each shape independently**: Before combining, verify each individual path matches the corresponding part of the original image.
